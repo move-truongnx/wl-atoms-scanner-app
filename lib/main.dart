@@ -13,11 +13,6 @@ import 'package:wl_atoms_scanner_app/app/services/scanner_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeLeft,
-  ]);
-
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 
   LoggingService.init();

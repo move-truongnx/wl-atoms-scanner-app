@@ -68,16 +68,6 @@ class ScannerCubit extends Cubit<ScannerState> {
     }
   }
 
-  Future<bool> _simulateTicketValidation(String barcode) async {
-    await Future.delayed(const Duration(seconds: 2));
-
-    if (barcode.startsWith('v')) {
-      return true;
-    }
-
-    return false;
-  }
-
   void _handleValidationSuccess(String barcode) {
     emit(
       state.copyWith(
