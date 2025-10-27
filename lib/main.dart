@@ -1,6 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:wl_atoms_app_package/core/services/logging/logging_service.dart';
+import 'package:wl_atoms_app_package/package.init.dart';
+import 'package:wl_atoms_scanner_app/app/bloc/scanner_cubit.dart';
+import 'package:wl_atoms_scanner_app/app/core/config.dart';
+import 'package:wl_atoms_scanner_app/app/core/di.dart';
+import 'package:wl_atoms_scanner_app/app/screens/scanner_screen.dart';
+import 'package:wl_atoms_scanner_app/app/services/scanner_service.dart';
 
 void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeLeft,
+  ]);
+
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+
+  LoggingService.init();
+  await dotenv.load(isOptional: true);
+  await AppConfig.load();
+
+  initializeMappers();
+  await setupDependencyInjection();
+
   runApp(const MyApp());
 }
 
@@ -9,16 +35,21 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'WL ATOMS Scanner',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Color(0xFF1E4C7B),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (context) => ScannerCubit(getIt<ScannerService>()),
         ),
-        useMaterial3: true,
+      ],
+      child: MaterialApp(
+        title: 'WL ATOMS Scanner',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Color(0xFF1E4C7B)),
+          useMaterial3: true,
+        ),
+        home: const ScannerScreen(),
       ),
-      home: const SizedBox.shrink(),
     );
   }
 }

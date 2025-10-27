@@ -1,0 +1,4 @@
+[submodule "packages/app_package"]
+	path = packages/app_package
+	url = git@git.westpointbus.com.sg:Move-Technology/wl-atoms-app-package.git
+	branch = dev
