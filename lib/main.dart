@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:wl_atoms_app_package/core/services/logging/logging_service.dart';
 import 'package:wl_atoms_app_package/package.init.dart';
 import 'package:wl_atoms_scanner_app/app/bloc/scanner_cubit.dart';
@@ -22,11 +23,18 @@ void main() async {
   initializeMappers();
   await setupDependencyInjection();
 
-  runApp(const MyApp());
+  if (AppConfig.sentryDSN.isNotEmpty) {
+    await SentryFlutter.init((options) {
+      options.dsn = AppConfig.sentryDSN;
+      options.sendDefaultPii = true;
+    }, appRunner: () => runApp(SentryWidget(child: ScannerApp())));
+  } else {
+    runApp(ScannerApp());
+  }
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class ScannerApp extends StatelessWidget {
+  const ScannerApp({super.key});
 
   @override
   Widget build(BuildContext context) {

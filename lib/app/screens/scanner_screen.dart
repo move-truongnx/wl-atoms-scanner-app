@@ -88,7 +88,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
       state,
       title: 'Invalid Ticket',
       subtitle:
-          'The QR code you\'ve provided is invalid. '
+          'The QR code you\'ve provided is invalid.\n'
           'Please check your QR code and try again.',
     );
   }

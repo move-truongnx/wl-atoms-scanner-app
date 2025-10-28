@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:wl_atoms_app_package/domain/services/booking_service.dart';
 import 'package:wl_atoms_scanner_app/app/core/di.dart';
 import '../services/scanner_service.dart';
@@ -63,7 +64,13 @@ class ScannerCubit extends Cubit<ScannerState> {
       }
 
       _handleValidationSuccess(barcode);
-    } catch (e) {
+    } catch (e, trace) {
+      await Sentry.captureException(
+        e,
+        stackTrace: trace,
+        message: SentryMessage('Scanned: ${barcode}'),
+      );
+
       _handleValidationError();
     }
   }
@@ -135,7 +142,9 @@ class ScannerCubit extends Cubit<ScannerState> {
           ),
         );
       }
-    } catch (e) {
+    } catch (e, trace) {
+      await Sentry.captureException(e, stackTrace: trace);
+
       emit(
         state.copyWith(
           status: ScannerStatus.error,

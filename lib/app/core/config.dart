@@ -9,6 +9,8 @@ class AppConfig {
 
   static Uint8List? wlAtomsSslCertificate;
 
+  static final String sentryDSN = dotenv.get('SENTRY_DSN', fallback: '');
+
   static Future<void> load() async {
     await _loadSslCertificate();
   }
