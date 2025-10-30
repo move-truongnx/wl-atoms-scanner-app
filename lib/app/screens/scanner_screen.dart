@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/network_cubit.dart';
+import '../bloc/network_state.dart';
 import '../bloc/scanner_cubit.dart';
 import '../bloc/scanner_state.dart';
 
@@ -14,7 +16,6 @@ class _ScannerScreenState extends State<ScannerScreen> {
   @override
   void initState() {
     super.initState();
-    // Initialize scanner when screen loads
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ScannerCubit>().initializeScanner();
     });
@@ -27,11 +28,66 @@ class _ScannerScreenState extends State<ScannerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: BlocBuilder<ScannerCubit, ScannerState>(
-        builder: (context, state) {
-          return _buildContent(state);
-        },
+    return BlocListener<NetworkCubit, NetworkState>(
+      listener: (context, state) {
+        SnackBar? snackbar;
+        if (state.wasOffline && state.isOnline) {
+          final textTheme = Theme.of(context).textTheme;
+
+          snackbar = SnackBar(
+            content: Text(
+              'Back online',
+              style: textTheme.titleMedium!.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.normal,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            backgroundColor: _getStatusColor(ScannerStatus.success),
+            duration: Duration(seconds: 3),
+          );
+        }
+
+        if (snackbar != null) {
+          ScaffoldMessenger.of(context).showSnackBar(snackbar);
+        }
+      },
+      child: Scaffold(
+        body: Column(
+          children: [
+            Expanded(
+              child: BlocBuilder<ScannerCubit, ScannerState>(
+                builder: (context, state) {
+                  return _buildContent(state);
+                },
+              ),
+            ),
+            BlocBuilder<NetworkCubit, NetworkState>(
+              builder: (context, networkState) {
+                if (!networkState.isOffline) return const SizedBox.shrink();
+                return _buildOfflineMessage(context);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOfflineMessage(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(8.0),
+      color: _getStatusColor(ScannerStatus.error),
+      child: Text(
+        'No internet connection',
+        style: textTheme.titleMedium!.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.normal,
+        ),
+        textAlign: TextAlign.center,
       ),
     );
   }
@@ -88,8 +144,9 @@ class _ScannerScreenState extends State<ScannerScreen> {
       state,
       title: 'Invalid Ticket',
       subtitle:
+          state.errorMessage ??
           'The QR code you\'ve provided is invalid.\n'
-          'Please check your QR code and try again.',
+              'Please check your QR code and try again.',
     );
   }
 

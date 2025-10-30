@@ -1,19 +1,23 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import 'package:wl_atoms_app_package/core/services/http/wl_atoms/http_client.dart';
 import 'package:wl_atoms_app_package/domain/services/booking_service.dart';
 import 'package:wl_atoms_scanner_app/app/core/di.dart';
-import '../services/scanner_service.dart';
+import 'package:wl_atoms_scanner_app/app/services/scanner_service.dart';
+import 'network_cubit.dart';
 import 'scanner_state.dart';
 
 class ScannerCubit extends Cubit<ScannerState> {
   late final IBookingService _bookingService;
   final ScannerService _scannerService;
+  final NetworkCubit _networkCubit;
   StreamSubscription<String>? _scanSubscription;
   StreamSubscription<String>? _statusSubscription;
   Timer? _autoResetTimer;
 
-  ScannerCubit(this._scannerService) : super(const ScannerState()) {
+  ScannerCubit(this._scannerService, this._networkCubit)
+    : super(const ScannerState()) {
     _initialize();
   }
 
@@ -27,11 +31,14 @@ class ScannerCubit extends Cubit<ScannerState> {
     _statusSubscription = _scannerService.statusStream.listen(_onStatusChanged);
   }
 
-  void _onBarcodeScanned(String barcode) {
-    if (!state.isReady) return;
+  void _onBarcodeScanned(String barcode) async {
+    _addBreadcrumb(message: 'Scanned: ${barcode}');
+
+    if (!state.isReady || _networkCubit.state.isOffline) return;
 
     _autoResetTimer?.cancel();
 
+    _addBreadcrumb(message: 'Validating QR code: ${barcode}');
     emit(
       state.copyWith(
         status: ScannerStatus.validating,
@@ -59,6 +66,13 @@ class ScannerCubit extends Cubit<ScannerState> {
     try {
       bool isValid = await _bookingService.validatePassengerTicket(barcode);
       if (!isValid) {
+        await Sentry.captureException(
+          Exception('Invalid QR code'),
+          message: SentryMessage(
+            'Result on /booking/passenger_onboard: is_valid=${isValid}',
+          ),
+        );
+
         _handleValidationError();
         return;
       }
@@ -68,10 +82,29 @@ class ScannerCubit extends Cubit<ScannerState> {
       await Sentry.captureException(
         e,
         stackTrace: trace,
-        message: SentryMessage('Scanned: ${barcode}'),
+        message: SentryMessage(
+          'Exception on /booking/passenger_onboard: ${barcode}',
+        ),
       );
 
-      _handleValidationError();
+      String? errorMessage;
+      if (e is WlAtomsApiException) {
+        switch (e.error) {
+          case WlAtomsApiErrors.invalidBooking:
+            errorMessage =
+                'The QR code you\'ve provided is currently invalid.\n'
+                'Please check your QR code and try again.';
+            break;
+          case WlAtomsApiErrors.passengerOnboarded:
+            errorMessage =
+                'The QR code you\'ve provided has already been used today.\n'
+                'Please check your QR code and try again.';
+            break;
+          default:
+        }
+      }
+
+      _handleValidationError(errorMessage);
     }
   }
 
@@ -94,12 +127,12 @@ class ScannerCubit extends Cubit<ScannerState> {
     });
   }
 
-  void _handleValidationError() {
+  void _handleValidationError([String? errorMessage]) {
     emit(
       state.copyWith(
         status: ScannerStatus.error,
         statusMessage: 'Invalid ticket',
-        errorMessage: 'Ticket is not valid',
+        errorMessage: errorMessage,
       ),
     );
 
@@ -115,6 +148,7 @@ class ScannerCubit extends Cubit<ScannerState> {
   }
 
   Future<void> initializeScanner() async {
+    _addBreadcrumb(message: 'Initializing scanner');
     emit(
       state.copyWith(
         status: ScannerStatus.ready,
@@ -126,6 +160,8 @@ class ScannerCubit extends Cubit<ScannerState> {
       final success = await _scannerService.initialize();
 
       if (success) {
+        _addBreadcrumb(message: 'Ready to scan');
+
         emit(
           state.copyWith(
             status: ScannerStatus.ready,
@@ -134,6 +170,11 @@ class ScannerCubit extends Cubit<ScannerState> {
           ),
         );
       } else {
+        _addBreadcrumb(
+          message: 'Scanner initialization failed',
+          level: SentryLevel.error,
+        );
+
         emit(
           state.copyWith(
             status: ScannerStatus.error,
@@ -165,6 +206,13 @@ class ScannerCubit extends Cubit<ScannerState> {
         ),
       );
     }
+  }
+
+  void _addBreadcrumb({
+    required String message,
+    SentryLevel level = SentryLevel.info,
+  }) async {
+    await Sentry.addBreadcrumb(Breadcrumb(level: level, message: message));
   }
 
   @override

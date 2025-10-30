@@ -3,8 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+
 import 'package:wl_atoms_app_package/core/services/logging/logging_service.dart';
 import 'package:wl_atoms_app_package/package.init.dart';
+
+import 'package:wl_atoms_scanner_app/app/bloc/network_cubit.dart';
 import 'package:wl_atoms_scanner_app/app/bloc/scanner_cubit.dart';
 import 'package:wl_atoms_scanner_app/app/core/config.dart';
 import 'package:wl_atoms_scanner_app/app/core/di.dart';
@@ -40,8 +43,13 @@ class ScannerApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        BlocProvider(create: (context) => NetworkCubit()),
         BlocProvider(
-          create: (context) => ScannerCubit(getIt<ScannerService>()),
+          create:
+              (context) => ScannerCubit(
+                getIt<ScannerService>(),
+                context.read<NetworkCubit>(),
+              ),
         ),
       ],
       child: MaterialApp(
