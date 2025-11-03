@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:wl_atoms_app_package/core/services/http/wl_atoms/http_client.dart';
@@ -9,9 +10,13 @@ import 'network_cubit.dart';
 import 'scanner_state.dart';
 
 class ScannerCubit extends Cubit<ScannerState> {
+  final player = AudioPlayer();
+
   late final IBookingService _bookingService;
   final ScannerService _scannerService;
+
   final NetworkCubit _networkCubit;
+
   StreamSubscription<String>? _scanSubscription;
   StreamSubscription<String>? _statusSubscription;
   Timer? _autoResetTimer;
@@ -108,7 +113,9 @@ class ScannerCubit extends Cubit<ScannerState> {
     }
   }
 
-  void _handleValidationSuccess(String barcode) {
+  void _handleValidationSuccess(String barcode) async {
+    await player.play(AssetSource('sounds/success.mp3'));
+
     emit(
       state.copyWith(
         status: ScannerStatus.success,
@@ -127,7 +134,9 @@ class ScannerCubit extends Cubit<ScannerState> {
     });
   }
 
-  void _handleValidationError([String? errorMessage]) {
+  void _handleValidationError([String? errorMessage]) async {
+    await player.play(AssetSource('sounds/error.mp3'));
+
     emit(
       state.copyWith(
         status: ScannerStatus.error,
